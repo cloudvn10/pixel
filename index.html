@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PIXEL CAM</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Silkscreen:wght@400;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: #2a2a3a;
+    --accent: #00ff88;
+    --accent2: #ff0066;
+    --text: #e0e0e8;
+    --muted: #555566;
+    --pixel-size: 12;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 24px;
+    width: 100%;
+    max-width: 680px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .logo {
+    font-family: 'Silkscreen', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 4px;
+    text-shadow: 0 0 20px rgba(0,255,136,0.4);
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    margin-left: auto;
+    transition: background 0.3s;
+  }
+  .status-dot.live {
+    background: var(--accent2);
+    box-shadow: 0 0 10px var(--accent2);
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .status-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+  .status-label.live { color: var(--accent2); }
+
+  .screen {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    overflow: hidden;
+    image-rendering: pixelated;
+  }
+
+  .screen::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.06) 2px, rgba(0,0,0,0.06) 4px
+    );
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .screen-idle {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 5;
+  }
+
+  .idle-icon {
+    width: 56px;
+    height: 56px;
+    border: 3px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .idle-icon::before {
+    content: '';
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 3px solid var(--muted);
+  }
+  .idle-icon::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 6px;
+    height: 6px;
+    background: var(--muted);
+    border-radius: 50%;
+  }
+
+  .idle-text {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  video { display: none; }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .btn {
+    font-family: 'Silkscreen', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    padding: 10px 20px;
+    background: transparent;
+    border: 2px solid var(--border);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn.active {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    background: rgba(255,0,102,0.08);
+  }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-start {
+    flex: 1;
+    font-size: 13px;
+    padding: 14px;
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-start:hover {
+    background: rgba(0,255,136,0.08);
+  }
+  .btn-start.on {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    background: rgba(255,0,102,0.08);
+  }
+
+  .slider-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+  }
+
+  .slider-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    min-width: 60px;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    cursor: pointer;
+    border-radius: 0;
+    box-shadow: 0 0 8px rgba(0,255,136,0.4);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    border: none;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  .slider-val {
+    font-size: 12px;
+    color: var(--accent);
+    min-width: 28px;
+    text-align: right;
+  }
+
+  .rotate-btns {
+    display: flex;
+    gap: 8px;
+  }
+
+  .corner-mark {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    z-index: 11;
+  }
+  .corner-mark.tl { top: 8px; left: 8px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+  .corner-mark.tr { top: 8px; right: 8px; border-top: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+  .corner-mark.bl { bottom: 8px; left: 8px; border-bottom: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+  .corner-mark.br { bottom: 8px; right: 8px; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+
+  .crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 11;
+    pointer-events: none;
+    opacity: 0.3;
+  }
+  .crosshair::before, .crosshair::after {
+    content: '';
+    position: absolute;
+    background: var(--accent);
+  }
+  .crosshair::before { width: 20px; height: 1px; top: 0; left: -10px; }
+  .crosshair::after { width: 1px; height: 20px; top: -10px; left: 0; }
+
+  .palette-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .palette-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    min-width: 60px;
+  }
+  .palette-btn {
+    width: 28px;
+    height: 28px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+    border-radius: 0;
+  }
+  .palette-btn:hover { transform: scale(1.15); }
+  .palette-btn.selected { border-color: white; }
+
+  #rec-timer {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-left: auto;
+  }
+</style>
+</head>
+<body>
+<video id="video" autoplay playsinline></video>
+<canvas id="offscreen"></canvas>
+
+<div class="wrapper">
+  <header>
+    <span class="logo">PIXEL CAM</span>
+    <span id="statusLabel" class="status-label">OFFLINE</span>
+    <div id="statusDot" class="status-dot"></div>
+  </header>
+
+  <div class="screen" id="screen">
+    <div class="corner-mark tl"></div>
+    <div class="corner-mark tr"></div>
+    <div class="corner-mark bl"></div>
+    <div class="corner-mark br"></div>
+    <div class="crosshair"></div>
+    <div class="screen-idle" id="idleOverlay">
+      <div class="idle-icon"></div>
+      <span class="idle-text">PRESS START</span>
+    </div>
+    <canvas id="display"></canvas>
+  </div>
+
+  <div class="controls">
+    <div class="row">
+      <button class="btn btn-start" id="startBtn" onclick="toggleCamera()">[ START ]</button>
+      <div class="rotate-btns">
+        <button class="btn" onclick="rotate(-90)" title="Повернуть влево">&#8634;</button>
+        <button class="btn" onclick="rotate(90)" title="Повернуть вправо">&#8635;</button>
+      </div>
+      <button class="btn" id="mirrorBtn" onclick="toggleMirror()">MIRROR</button>
+    </div>
+
+    <div class="row">
+      <div class="slider-group">
+        <span class="slider-label">PIXELS</span>
+        <input type="range" id="pixelSlider" min="2" max="40" value="12"
+               oninput="document.getElementById('pixelVal').textContent=this.value; pixelSize=+this.value">
+        <span class="slider-val" id="pixelVal">12</span>
+      </div>
+    </div>
+
+    <div class="row palette-row">
+      <span class="palette-label">PALETTE</span>
+      <canvas class="palette-btn selected" id="pal0" width="1" height="1" title="Normal" onclick="setPalette(0)"></canvas>
+      <canvas class="palette-btn" id="pal1" width="1" height="1" title="Green" onclick="setPalette(1)"></canvas>
+      <canvas class="palette-btn" id="pal2" width="1" height="1" title="Amber" onclick="setPalette(2)"></canvas>
+      <canvas class="palette-btn" id="pal3" width="1" height="1" title="B&W" onclick="setPalette(3)"></canvas>
+      <canvas class="palette-btn" id="pal4" width="1" height="1" title="Neon" onclick="setPalette(4)"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+const video = document.getElementById('video');
+const display = document.getElementById('display');
+const ctx = display.getContext('2d');
+const offscreen = document.getElementById('offscreen');
+const offCtx = offscreen.getContext('2d');
+
+let running = false;
+let rotation = 0;
+let mirror = false;
+let pixelSize = 12;
+let paletteMode = 0;
+let animId = null;
+
+function drawPaletteSwatches() {
+  const colors = [
+    [[255,100,60],[100,200,255],[60,255,180]],
+    [[0,255,60],[0,180,30],[0,80,10]],
+    [[255,200,0],[180,100,0],[80,40,0]],
+    [[255,255,255],[128,128,128],[0,0,0]],
+    [[255,0,200],[0,255,200],[255,255,0]]
+  ];
+  colors.forEach((cols, i) => {
+    const c = document.getElementById('pal'+i);
+    c.width = 28; c.height = 28;
+    const x = c.getContext('2d');
+    cols.forEach((col, j) => {
+      x.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+      x.fillRect(j*10, 0, 9, 28);
+    });
+    x.fillStyle = `rgb(${cols[0][0]},${cols[0][1]},${cols[0][2]})`;
+    x.fillRect(27, 0, 1, 28);
+  });
+}
+drawPaletteSwatches();
+
+function setPalette(n) {
+  paletteMode = n;
+  document.querySelectorAll('.palette-btn').forEach((b,i) => b.classList.toggle('selected', i===n));
+}
+
+function applyPalette(r, g, b) {
+  switch(paletteMode) {
+    case 0: return [r, g, b];
+    case 1: {
+      const lum = 0.299*r + 0.587*g + 0.114*b;
+      return [0, Math.min(255, lum*1.3), Math.min(255, lum*0.4)];
+    }
+    case 2: {
+      const lum2 = 0.299*r + 0.587*g + 0.114*b;
+      return [Math.min(255, lum2*1.2), Math.min(255, lum2*0.7), 0];
+    }
+    case 3: {
+      const lum3 = Math.round((0.299*r + 0.587*g + 0.114*b) / 64) * 64;
+      return [lum3, lum3, lum3];
+    }
+    case 4: {
+      const steps = 3;
+      const qr = Math.round(r/255*(steps-1))/(steps-1)*255;
+      const qg = Math.round(g/255*(steps-1))/(steps-1)*255;
+      const qb = Math.round(b/255*(steps-1))/(steps-1)*255;
+      return [qr, qb, qg];
+    }
+  }
+  return [r, g, b];
+}
+
+async function toggleCamera() {
+  if (running) {
+    stopCamera();
+  } else {
+    await startCamera();
+  }
+}
+
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    running = true;
+    document.getElementById('idleOverlay').style.display = 'none';
+    document.getElementById('startBtn').textContent = '[ STOP ]';
+    document.getElementById('startBtn').classList.add('on');
+    document.getElementById('statusDot').classList.add('live');
+    document.getElementById('statusLabel').textContent = 'LIVE';
+    document.getElementById('statusLabel').classList.add('live');
+    loop();
+  } catch(e) {
+    alert('Нет доступа к камере: ' + e.message);
+  }
+}
+
+function stopCamera() {
+  running = false;
+  if (animId) cancelAnimationFrame(animId);
+  video.srcObject?.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  document.getElementById('idleOverlay').style.display = '';
+  document.getElementById('startBtn').textContent = '[ START ]';
+  document.getElementById('startBtn').classList.remove('on');
+  document.getElementById('statusDot').classList.remove('live');
+  document.getElementById('statusLabel').textContent = 'OFFLINE';
+  document.getElementById('statusLabel').classList.remove('live');
+  ctx.clearRect(0, 0, display.width, display.height);
+}
+
+function rotate(deg) {
+  rotation = (rotation + deg + 360) % 360;
+}
+
+function toggleMirror() {
+  mirror = !mirror;
+  document.getElementById('mirrorBtn').classList.toggle('active', mirror);
+}
+
+function loop() {
+  if (!running) return;
+  animId = requestAnimationFrame(loop);
+  if (video.readyState < 2) return;
+
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return;
+
+  const rotated = rotation === 90 || rotation === 270;
+  const cw = rotated ? vh : vw;
+  const ch = rotated ? vw : vh;
+
+  const screen = document.getElementById('screen');
+  const sw = screen.clientWidth, sh = screen.clientHeight;
+  display.width = sw; display.height = sh;
+
+  const scale = Math.min(sw/cw, sh/ch);
+  const dw = cw * scale, dh = ch * scale;
+  const dx = (sw - dw) / 2, dy = (sh - dh) / 2;
+
+  const ps = Math.max(1, Math.round(pixelSize));
+  const smallW = Math.max(1, Math.round(dw / ps));
+  const smallH = Math.max(1, Math.round(dh / ps));
+
+  offscreen.width = smallW;
+  offscreen.height = smallH;
+  offCtx.save();
+  offCtx.translate(smallW/2, smallH/2);
+  offCtx.rotate(rotation * Math.PI / 180);
+  if (mirror) offCtx.scale(-1, 1);
+
+  const sw2 = rotated ? smallH : smallW;
+  const sh2 = rotated ? smallW : smallH;
+  offCtx.drawImage(video, -sw2/2, -sh2/2, sw2, sh2);
+  offCtx.restore();
+
+  if (paletteMode > 0) {
+    const imgData = offCtx.getImageData(0, 0, smallW, smallH);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const [nr, ng, nb] = applyPalette(d[i], d[i+1], d[i+2]);
+      d[i] = nr; d[i+1] = ng; d[i+2] = nb;
+    }
+    offCtx.putImageData(imgData, 0, 0);
+  }
+
+  ctx.clearRect(0, 0, sw, sh);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(offscreen, dx, dy, dw, dh);
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(0,255,136,0.06)';
+  ctx.lineWidth = 0.5;
+  for (let x = dx; x <= dx+dw; x += ps*scale) {
+    ctx.beginPath(); ctx.moveTo(x, dy); ctx.lineTo(x, dy+dh); ctx.stroke();
+  }
+  for (let y = dy; y <= dy+dh; y += ps*scale) {
+    ctx.beginPath(); ctx.moveTo(dx, y); ctx.lineTo(dx+dw, y); ctx.stroke();
+  }
+}
+</script>
+</body>
+</html>
